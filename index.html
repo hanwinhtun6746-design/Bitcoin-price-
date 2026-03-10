@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CryptoTrack | Real-Time Prices</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #38bdf8;
+            --green: #22c55e;
+            --red: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body { 
+            font-family: 'Inter', -apple-system, system-ui, sans-serif; 
+            background-color: var(--bg-color); 
+            margin: 0; 
+            padding: 20px; 
+            color: var(--text-main);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            margin: 0;
+            color: var(--accent);
+        }
+
+        .header p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-top: 5px;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        /* Status & Loading */
+        #status-msg {
+            text-align: center;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+        }
+
+        /* Card Layout */
+        .crypto-list {
+            display: grid;
+            gap: 12px;
+        }
+
+        .coin-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: transform 0.2s;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .coin-card:active {
+            transform: scale(0.98);
+        }
+
+        .coin-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .coin-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #334155;
+        }
+
+        .coin-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .coin-name {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .coin-symbol {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .coin-right {
+            text-align: right;
+        }
+
+        .coin-price {
+            display: block;
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+
+        .coin-change {
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+
+        .positive { color: var(--green); }
+        .negative { color: var(--red); }
+
+        /* Shimmer Loading Animation */
+        .skeleton {
+            height: 80px;
+            background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 16px;
+        }
+
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header">
+            <h1>CryptoTrack</h1>
+            <p>Live Market Prices (USD)</p>
+        </div>
+
+        <div id="status-msg">Fetching latest data...</div>
+        
+        <div id="crypto-list" class="crypto-list">
+            <div class="skeleton"></div>
+            <div class="skeleton"></div>
+            <div class="skeleton"></div>
+            <div class="skeleton"></div>
+            <div class="skeleton"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=50&page=1&sparkline=false';
+
+        async function updatePrices() {
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error('API Limit reached');
+                
+                const data = await response.json();
+                renderList(data);
+                
+                const now = new Date().toLocaleTimeString();
+                document.getElementById('status-msg').innerText = `Last updated at ${now}`;
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('status-msg').innerText = 'Update failed. Retrying...';
+            }
+        }
+
+        function renderList(coins) {
+            const listContainer = document.getElementById('crypto-list');
+            listContainer.innerHTML = ''; 
+
+            coins.forEach(coin => {
+                const price = new Intl.NumberFormat('en-US', { 
+                    style: 'currency', 
+                    currency: 'USD',
+                    minimumFractionDigits: 2
+                }).format(coin.current_price);
+
+                const change = coin.price_change_percentage_24h || 0;
+                const changeClass = change >= 0 ? 'positive' : 'negative';
+                const prefix = change >= 0 ? '+' : '';
+
+                const card = document.createElement('div');
+                card.className = 'coin-card';
+                card.innerHTML = `
+                    <div class="coin-left">
+                        <img src="${coin.image}" class="coin-icon" loading="lazy">
+                        <div class="coin-info">
+                            <span class="coin-name">${coin.name}</span>
+                            <span class="coin-symbol">${coin.symbol}</span>
+                        </div>
+                    </div>
+                    <div class="coin-right">
+                        <span class="coin-price">${price}</span>
+                        <div class="coin-change ${changeClass}">${prefix}${change.toFixed(2)}%</div>
+                    </div>
+                `;
+                listContainer.appendChild(card);
+            });
+        }
+
+        // Initial fetch
+        updatePrices();
+        
+        // Refresh every 60 seconds
+        setInterval(updatePrices, 60000);
+    </script>
+
+</body>
+</html>
